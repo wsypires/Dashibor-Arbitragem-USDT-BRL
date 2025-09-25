@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Arbitragem USDT/BRL</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        }
+        
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        
+        .pulse-animation {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .exchange-button {
+            transition: all 0.2s ease;
+        }
+        
+        .exchange-button:hover {
+            transform: scale(1.05);
+        }
+        
+        .profit-positive {
+            color: #10b981;
+            background: rgba(16, 185, 129, 0.1);
+        }
+        
+        .profit-negative {
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+        }
+        
+        .loading-spinner {
+            border: 2px solid #f3f4f6;
+            border-top: 2px solid #3b82f6;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen text-white">
+    <!-- Header -->
+    <header class="border-b border-gray-700 bg-gray-900/50 backdrop-blur-sm sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <i data-lucide="dollar-sign" class="h-8 w-8 text-yellow-400"></i>
+                    <h1 class="text-2xl font-bold bg-gradient-to-r from-yellow-400 to-yellow-600 bg-clip-text text-transparent">
+                        Dashboard de Arbitragem USDT/BRL
+                    </h1>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2 text-sm text-gray-400">
+                        <span class="px-2 py-1 bg-green-900/30 text-green-400 rounded-full border border-green-500/30">
+                            USDT/BRL
+                        </span>
+                        <span id="last-update">Atualizado: --:--:--</span>
+                    </div>
+                    
+                    <div class="flex items-center space-x-2">
+                        <button id="filter-btn" class="p-2 rounded-lg transition-colors bg-gray-700 hover:bg-gray-600">
+                            <i data-lucide="filter" class="h-4 w-4"></i>
+                        </button>
+                        
+                        <button id="auto-update-btn" class="flex items-center space-x-2 px-3 py-2 rounded-lg transition-colors bg-green-600 hover:bg-green-700">
+                            <i data-lucide="pause" class="h-4 w-4"></i>
+                            <span class="text-sm">Auto</span>
+                        </button>
+                        
+                        <button id="refresh-btn" class="p-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
+                            <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Filtros -->
+            <div id="filters" class="mt-4 p-4 bg-gray-800/50 rounded-lg border border-gray-700 hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="flex items-center space-x-4">
+                        <label class="text-sm font-medium text-gray-300">
+                            Filtrar Liquidez Spot:
+                        </label>
+                        <select id="spot-liquidity-filter" class="px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-yellow-500">
+                            <option value="0">Todas as liquidez</option>
+                            <option value="999">Acima de $999</option>
+                            <option value="5000">Acima de $5.000</option>
+                            <option value="10000">Acima de $10.000</option>
+                            <option value="50000">Acima de $50.000</option>
+                        </select>
+                    </div>
+                    
+                    <div class="flex items-center space-x-4">
+                        <label class="text-sm font-medium text-gray-300">
+                            Filtrar Liquidez P2P:
+                        </label>
+                        <select id="p2p-liquidity-filter" class="px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            <option value="0">Todas as liquidez</option>
+                            <option value="999">Acima de $999</option>
+                            <option value="5000">Acima de $5.000</option>
+                            <option value="10000">Acima de $10.000</option>
+                            <option value="50000">Acima de $50.000</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Alerta de Oportunidade -->
+    <div id="opportunity-alert" class="container mx-auto px-4 py-4 hidden">
+        <div class="bg-gradient-to-r from-green-900/30 to-emerald-900/30 border border-green-500/30 rounded-lg p-4">
+            <div class="flex items-center space-x-3">
+                <i data-lucide="check-circle" class="h-6 w-6 text-green-400"></i>
+                <div>
+                    <h3 class="text-lg font-semibold text-green-400">Oportunidade de Arbitragem Detectada!</h3>
+                    <p id="opportunity-text" class="text-green-300"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cards de Estatísticas -->
+    <div class="container mx-auto px-4 py-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6 card-hover">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-400 text-sm">Melhor Compra Spot</p>
+                        <p id="best-buy-price" class="text-2xl font-bold text-green-400">R$ --,------</p>
+                        <p id="best-buy-exchange" class="text-gray-500 text-sm">--</p>
+                    </div>
+                    <i data-lucide="trending-down" class="h-8 w-8 text-green-400"></i>
+                </div>
+            </div>
+            
+            <div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6 card-hover">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-400 text-sm">Melhor Venda Spot</p>
+                        <p id="best-sell-price" class="text-2xl font-bold text-red-400">R$ --,------</p>
+                        <p id="best-sell-exchange" class="text-gray-500 text-sm">--</p>
+                    </div>
+                    <i data-lucide="trending-up" class="h-8 w-8 text-red-400"></i>
+                </div>
+            </div>
+            
+            <div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6 card-hover">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-400 text-sm">Melhor P2P Compra</p>
+                        <p id="best-p2p-buy-price" class="text-2xl font-bold text-purple-400">R$ --,------</p>
+                        <p id="best-p2p-buy-platform" class="text-gray-500 text-sm">--</p>
+                    </div>
+                    <i data-lucide="users" class="h-8 w-8 text-purple-400"></i>
+                </div>
+            </div>
+            
+            <div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6 card-hover">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-400 text-sm">Melhor P2P Venda</p>
+                        <p id="best-p2p-sell-price" class="text-2xl font-bold text-orange-400">R$ --,------</p>
+                        <p id="best-p2p-sell-platform" class="text-gray-500 text-sm">--</p>
+                    </div>
+                    <i data-lucide="users" class="h-8 w-8 text-orange-400"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="container mx-auto px-4">
+        <div class="flex space-x-1 bg-gray-800/50 p-1 rounded-lg">
+            <button id="tab-spot" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors bg-yellow-600 text-white">
+                <i data-lucide="activity" class="h-4 w-4 inline mr-2"></i>
+                Mercado Spot
+            </button>
+            <button id="tab-p2p" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors text-gray-400 hover:text-white">
+                <i data-lucide="users" class="h-4 w-4 inline mr-2"></i>
+                Mercado P2P
+            </button>
+            <button id="tab-arbitrage" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors text-gray-400 hover:text-white">
+                <i data-lucide="zap" class="h-4 w-4 inline mr-2"></i>
+                Oportunidades de Arbitragem
+            </button>
+        </div>
+    </div>
+
+    <!-- Conteúdo das Tabs -->
+    <div class="container mx-auto px-4 py-6">
+        <!-- Tab Spot -->
+        <div id="content-spot" class="space-y-4">
+            <div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i data-lucide="activity" class="h-5 w-5 mr-2 text-yellow-400"></i>
+                    Preços USDT/BRL - Mercado Spot
+                </h3>
+                <div id="spot-prices" class="space-y-3">
+                    <div class="flex items-center justify-center py-8">
+                        <div class="loading-spinner"></div>
+                        <span class="ml-2 text-gray-400">Carregando preços...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab P2P -->
+        <div id="content-p2p" class="space-y-4 hidden">
+            <div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i data-lucide="users" class="h-5 w-5 mr-2 text-purple-400"></i>
+                    Melhores Ofertas P2P
+                </h3>
+                <div id="p2p-offers" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="flex items-center justify-center py-8">
+                        <div class="loading-spinner"></div>
+                        <span class="ml-2 text-gray-400">Carregando ofertas P2P...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab Arbitragem -->
+        <div id="content-arbitrage" class="space-y-4 hidden">
+            <div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-6">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i data-lucide="zap" class="h-5 w-5 mr-2 text-green-400"></i>
+                    Oportunidades de Arbitragem
+                </h3>
+                <div id="arbitrage-opportunities" class="space-y-4">
+                    <div class="flex items-center justify-center py-8">
+                        <div class="loading-spinner"></div>
+                        <span class="ml-2 text-gray-400">Analisando oportunidades...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Inicialização dos ícones Lucide
+        lucide.createIcons();
+
+        // Estado da aplicação
+        let autoUpdate = true;
+        let updateInterval;
+        let currentTab = 'spot';
+        let spotLiquidityFilter = 999;
+        let p2pLiquidityFilter = 999;
+
+        // Elementos DOM
+        const elements = {
+            filterBtn: document.getElementById('filter-btn'),
+            filters: document.getElementById('filters'),
+            autoUpdateBtn: document.getElementById('auto-update-btn'),
+            refreshBtn: document.getElementById('refresh-btn'),
+            lastUpdate: document.getElementById('last-update'),
+            opportunityAlert: document.getElementById('opportunity-alert'),
+            opportunityText: document.getElementById('opportunity-text'),
+            
+            // Stats
+            bestBuyPrice: document.getElementById('best-buy-price'),
+            bestBuyExchange: document.getElementById('best-buy-exchange'),
+            bestSellPrice: document.getElementById('best-sell-price'),
+            bestSellExchange: document.getElementById('best-sell-exchange'),
+            bestP2pBuyPrice: document.getElementById('best-p2p-buy-price'),
+            bestP2pBuyPlatform: document.getElementById('best-p2p-buy-platform'),
+            bestP2pSellPrice: document.getElementById('best-p2p-sell-price'),
+            bestP2pSellPlatform: document.getElementById('best-p2p-sell-platform'),
+            
+            // Tabs
+            tabSpot: document.getElementById('tab-spot'),
+            tabP2p: document.getElementById('tab-p2p'),
+            tabArbitrage: document.getElementById('tab-arbitrage'),
+            
+            // Content
+            contentSpot: document.getElementById('content-spot'),
+            contentP2p: document.getElementById('content-p2p'),
+            contentArbitrage: document.getElementById('content-arbitrage'),
+            
+            spotPrices: document.getElementById('spot-prices'),
+            p2pOffers: document.getElementById('p2p-offers'),
+            arbitrageOpportunities: document.getElementById('arbitrage-opportunities'),
+            
+            // Filters
+            spotLiquidityFilter: document.getElementById('spot-liquidity-filter'),
+            p2pLiquidityFilter: document.getElementById('p2p-liquidity-filter')
+        };
+
+        // Event Listeners
+        elements.filterBtn.addEventListener('click', toggleFilters);
+        elements.autoUpdateBtn.addEventListener('click', toggleAutoUpdate);
+        elements.refreshBtn.addEventListener('click', fetchData);
+        
+        elements.tabSpot.addEventListener('click', () => switchTab('spot'));
+        elements.tabP2p.addEventListener('click', () => switchTab('p2p'));
+        elements.tabArbitrage.addEventListener('click', () => switchTab('arbitrage'));
+        
+        elements.spotLiquidityFilter.addEventListener('change', (e) => {
+            spotLiquidityFilter = parseFloat(e.target.value);
+            fetchData();
+        });
+        
+        elements.p2pLiquidityFilter.addEventListener('change', (e) => {
+            p2pLiquidityFilter = parseFloat(e.target.value);
+            fetchData();
+        });
+
+        // Funções
+        function toggleFilters() {
+            elements.filters.classList.toggle('hidden');
+            elements.filterBtn.classList.toggle('bg-yellow-600');
+            elements.filterBtn.classList.toggle('bg-gray-700');
+        }
+
+        function toggleAutoUpdate() {
+            autoUpdate = !autoUpdate;
+            
+            if (autoUpdate) {
+                elements.autoUpdateBtn.innerHTML = '<i data-lucide="pause" class="h-4 w-4"></i><span class="text-sm ml-2">Auto</span>';
+                elements.autoUpdateBtn.className = 'flex items-center space-x-2 px-3 py-2 rounded-lg transition-colors bg-green-600 hover:bg-green-700';
+                startAutoUpdate();
+            } else {
+                elements.autoUpdateBtn.innerHTML = '<i data-lucide="play" class="h-4 w-4"></i><span class="text-sm ml-2">Manual</span>';
+                elements.autoUpdateBtn.className = 'flex items-center space-x-2 px-3 py-2 rounded-lg transition-colors bg-gray-600 hover:bg-gray-700';
+                stopAutoUpdate();
+            }
+            
+            lucide.createIcons();
+        }
+
+        function startAutoUpdate() {
+            if (updateInterval) clearInterval(updateInterval);
+            updateInterval = setInterval(fetchData, 1000);
+        }
+
+        function stopAutoUpdate() {
+            if (updateInterval) {
+                clearInterval(updateInterval);
+                updateInterval = null;
+            }
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            
+            // Update tab buttons
+            document.querySelectorAll('[id^="tab-"]').forEach(btn => {
+                btn.className = 'flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors text-gray-400 hover:text-white';
+            });
+            
+            elements[`tab${tab.charAt(0).toUpperCase() + tab.slice(1)}`].className = 'flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors bg-yellow-600 text-white';
+            
+            // Update content
+            document.querySelectorAll('[id^="content-"]').forEach(content => {
+                content.classList.add('hidden');
+            });
+            
+            elements[`content${tab.charAt(0).toUpperCase() + tab.slice(1)}`].classList.remove('hidden');
+        }
+
+        async function fetchData() {
+            try {
+                // Animate refresh button - verifica se existe
+                const refreshIcon = elements.refreshBtn?.querySelector('i');
+                if (refreshIcon) {
+                    refreshIcon.classList.add('animate-spin');
+                }
+                
+                const [spotResponse, p2pResponse, arbitrageResponse] = await Promise.all([
+                    fetch(`/api/prices?min_liquidity=${spotLiquidityFilter}`),
+                    fetch(`/api/p2p/summary?min_liquidity=${p2pLiquidityFilter}`),
+                    fetch(`/api/arbitrage/opportunities?min_liquidity=${Math.min(spotLiquidityFilter, p2pLiquidityFilter)}&min_profit=10`)
+                ]);
+
+                const spotData = await spotResponse.json();
+                const p2pData = await p2pResponse.json();
+                const arbitrageData = await arbitrageResponse.json();
+
+                updateStats(spotData, p2pData);
+                updateSpotPrices(spotData);
+                updateP2pOffers(p2pData);
+                updateArbitrageOpportunities(arbitrageData);
+                updateOpportunityAlert(arbitrageData);
+                
+                elements.lastUpdate.textContent = `Atualizado: ${new Date().toLocaleTimeString('pt-BR')}`;
+                
+            } catch (error) {
+                console.error('Erro ao buscar dados:', error);
+            } finally {
+                // Verifica se o elemento existe antes de tentar acessar
+                const refreshIcon = elements.refreshBtn?.querySelector('i');
+                if (refreshIcon) {
+                    refreshIcon.classList.remove('animate-spin');
+                }
+            }
+        }
+
+        function updateStats(spotData, p2pData) {
+            if (spotData && spotData.length > 0) {
+                const bestBuy = spotData.reduce((best, current) => 
+                    current.price < best.price ? current : best
+                );
+                const bestSell = spotData.reduce((best, current) => 
+                    current.price > best.price ? current : best
+                );
+                
+                elements.bestBuyPrice.textContent = formatPrice(bestBuy.price);
+                elements.bestBuyExchange.textContent = bestBuy.exchange;
+                elements.bestSellPrice.textContent = formatPrice(bestSell.price);
+                elements.bestSellExchange.textContent = bestSell.exchange;
+            }
+            
+            if (p2pData && p2pData.best_buy) {
+                elements.bestP2pBuyPrice.textContent = formatPrice(p2pData.best_buy.price);
+                elements.bestP2pBuyPlatform.textContent = p2pData.best_buy.platform;
+            }
+            
+            if (p2pData && p2pData.best_sell) {
+                elements.bestP2pSellPrice.textContent = formatPrice(p2pData.best_sell.price);
+                elements.bestP2pSellPlatform.textContent = p2pData.best_sell.platform;
+            }
+        }
+
+        function updateSpotPrices(data) {
+            if (!data || data.length === 0) {
+                elements.spotPrices.innerHTML = '<div class="text-center py-8 text-gray-400">Nenhum dado disponível</div>';
+                return;
+            }
+
+            elements.spotPrices.innerHTML = data.map(exchange => `
+                <div class="flex items-center justify-between p-4 bg-gray-700/50 rounded-lg border border-gray-600 card-hover">
+                    <div class="flex items-center space-x-4">
+                        <div class="w-10 h-10 bg-gradient-to-r from-yellow-400 to-yellow-600 rounded-full flex items-center justify-center font-bold text-black">
+                            ${exchange.exchange.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                            <h4 class="font-semibold">${exchange.exchange}</h4>
+                            <p class="text-sm text-gray-400">Liquidez: ${formatLiquidity(exchange.liquidity)}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-lg font-bold">${formatPrice(exchange.price)}</p>
+                        <p class="text-sm ${exchange.change_24h >= 0 ? 'text-green-400' : 'text-red-400'}">
+                            ${exchange.change_24h >= 0 ? '+' : ''}${exchange.change_24h.toFixed(2)}%
+                        </p>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button onclick="handleQuickAction('${exchange.exchange}', ${exchange.price}, 'buy', 'spot')" 
+                                class="exchange-button px-3 py-1 bg-green-600 hover:bg-green-700 rounded text-sm font-medium">
+                            Comprar
+                        </button>
+                        <button onclick="handleQuickAction('${exchange.exchange}', ${exchange.price}, 'sell', 'spot')" 
+                                class="exchange-button px-3 py-1 bg-red-600 hover:bg-red-700 rounded text-sm font-medium">
+                            Vender
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateP2pOffers(data) {
+            if (!data || (!data.best_buy && !data.best_sell)) {
+                elements.p2pOffers.innerHTML = '<div class="col-span-2 text-center py-8 text-gray-400">Nenhuma oferta P2P disponível</div>';
+                return;
+            }
+
+            let html = '';
+            
+            if (data.best_buy) {
+                html += `
+                    <div class="bg-gray-700/50 rounded-lg border border-gray-600 p-4 card-hover">
+                        <div class="flex items-center justify-between mb-3">
+                            <h4 class="font-semibold text-green-400">Melhor Compra P2P</h4>
+                            <i data-lucide="trending-down" class="h-5 w-5 text-green-400"></i>
+                        </div>
+                        <div class="space-y-2">
+                            <p class="text-xl font-bold">${formatPrice(data.best_buy.price)}</p>
+                            <p class="text-sm text-gray-400">${data.best_buy.platform}</p>
+                            <p class="text-sm text-gray-400">Liquidez: ${formatLiquidity(data.best_buy.liquidity)}</p>
+                            <p class="text-sm text-gray-400">Rating: ${data.best_buy.rating}% (${data.best_buy.completed_trades} trades)</p>
+                            <div class="flex flex-wrap gap-1 mt-2">
+                                ${data.best_buy.payment_methods.map(method => 
+                                    `<span class="px-2 py-1 bg-blue-600/20 text-blue-400 rounded text-xs">${method}</span>`
+                                ).join('')}
+                            </div>
+                            <button onclick="handleQuickAction('${data.best_buy.platform}', ${data.best_buy.price}, 'buy', 'p2p')" 
+                                    class="w-full mt-3 exchange-button px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-medium">
+                                Comprar P2P
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            if (data.best_sell) {
+                html += `
+                    <div class="bg-gray-700/50 rounded-lg border border-gray-600 p-4 card-hover">
+                        <div class="flex items-center justify-between mb-3">
+                            <h4 class="font-semibold text-red-400">Melhor Venda P2P</h4>
+                            <i data-lucide="trending-up" class="h-5 w-5 text-red-400"></i>
+                        </div>
+                        <div class="space-y-2">
+                            <p class="text-xl font-bold">${formatPrice(data.best_sell.price)}</p>
+                            <p class="text-sm text-gray-400">${data.best_sell.platform}</p>
+                            <p class="text-sm text-gray-400">Liquidez: ${formatLiquidity(data.best_sell.liquidity)}</p>
+                            <p class="text-sm text-gray-400">Rating: ${data.best_sell.rating}% (${data.best_sell.completed_trades} trades)</p>
+                            <div class="flex flex-wrap gap-1 mt-2">
+                                ${data.best_sell.payment_methods.map(method => 
+                                    `<span class="px-2 py-1 bg-blue-600/20 text-blue-400 rounded text-xs">${method}</span>`
+                                ).join('')}
+                            </div>
+                            <button onclick="handleQuickAction('${data.best_sell.platform}', ${data.best_sell.price}, 'sell', 'p2p')" 
+                                    class="w-full mt-3 exchange-button px-4 py-2 bg-red-600 hover:bg-red-700 rounded font-medium">
+                                Vender P2P
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            elements.p2pOffers.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        function updateArbitrageOpportunities(data) {
+            if (!data || !data.opportunities || data.opportunities.length === 0) {
+                elements.arbitrageOpportunities.innerHTML = '<div class="text-center py-8 text-gray-400">Nenhuma oportunidade de arbitragem encontrada</div>';
+                return;
+            }
+
+            elements.arbitrageOpportunities.innerHTML = data.opportunities.map((opp, index) => {
+                const typeLabels = {
+                    'spot_to_spot': 'Spot → Spot',
+                    'p2p_to_spot': 'P2P → Spot',
+                    'spot_to_p2p': 'Spot → P2P'
+                };
+                
+                const riskColor = opp.risk_score <= 30 ? 'text-green-400' : 
+                                 opp.risk_score <= 60 ? 'text-yellow-400' : 'text-red-400';
+                
+                return `
+                    <div class="bg-gray-700/50 rounded-lg border border-gray-600 p-4 card-hover">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center space-x-2">
+                                <span class="px-2 py-1 bg-purple-600/20 text-purple-400 rounded text-xs font-medium">
+                                    #${index + 1}
+                                </span>
+                                <h4 class="font-semibold">${typeLabels[opp.type] || opp.type}</h4>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-lg font-bold text-green-400">+${formatPrice(opp.profit_analysis.net_profit)}</p>
+                                <p class="text-sm text-gray-400">${opp.profit_analysis.profit_percentage.toFixed(2)}% ROI</p>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <p class="text-sm text-gray-400">Comprar em:</p>
+                                <p class="font-semibold">${opp.buy_platform}</p>
+                                <p class="text-sm text-green-400">${formatPrice(opp.buy_price)}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-400">Vender em:</p>
+                                <p class="font-semibold">${opp.sell_platform}</p>
+                                <p class="text-sm text-red-400">${formatPrice(opp.sell_price)}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-3 gap-4 mb-4 text-sm">
+                            <div>
+                                <p class="text-gray-400">Quantidade Ótima:</p>
+                                <p class="font-semibold">${formatPrice(opp.optimal_amount)}</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-400">Risco:</p>
+                                <p class="font-semibold ${riskColor}">${opp.risk_score}%</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-400">Tempo Est.:</p>
+                                <p class="font-semibold">${Math.round(opp.execution_time_estimate / 60)}min</p>
+                            </div>
+                        </div>
+                        
+                        <button onclick="handleArbitrageExecute(${index})" 
+                                class="w-full exchange-button px-4 py-2 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 rounded font-medium">
+                            <i data-lucide="zap" class="h-4 w-4 inline mr-2"></i>
+                            Executar Arbitragem
+                        </button>
+                    </div>
+                `;
+            }).join('');
+            
+            lucide.createIcons();
+        }
+
+        function updateOpportunityAlert(data) {
+            if (data && data.opportunities && data.opportunities.length > 0) {
+                const bestOpp = data.opportunities[0];
+                const typeLabels = {
+                    'spot_to_spot': 'Spot → Spot',
+                    'p2p_to_spot': 'P2P → Spot',
+                    'spot_to_p2p': 'Spot → P2P'
+                };
+                
+                elements.opportunityText.textContent = 
+                    `${typeLabels[bestOpp.type]}: Compre em ${bestOpp.buy_platform} (${formatPrice(bestOpp.buy_price)}) e venda em ${bestOpp.sell_platform} (${formatPrice(bestOpp.sell_price)}). Lucro potencial: ${formatPrice(bestOpp.profit_analysis.net_profit)} (${bestOpp.profit_analysis.profit_percentage.toFixed(2)}% ROI)`;
+                
+                elements.opportunityAlert.classList.remove('hidden');
+            } else {
+                elements.opportunityAlert.classList.add('hidden');
+            }
+        }
+
+        // Utility functions
+        function formatPrice(price) {
+            return new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+                minimumFractionDigits: 5,
+                maximumFractionDigits: 5
+            }).format(price);
+        }
+
+        function formatLiquidity(liquidity) {
+            return new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(liquidity);
+        }
+
+        // Action handlers
+        function handleQuickAction(platform, price, action, type) {
+            const actionText = action === 'buy' ? 'Compra' : 'Venda';
+            const typeText = type === 'p2p' ? 'P2P' : 'Spot';
+            
+            const message = `🚀 ${actionText} Rápida ${typeText}\n\n` +
+                          `📍 Plataforma: ${platform}\n` +
+                          `💰 Preço: ${formatPrice(price)}\n` +
+                          `🔄 Tipo: ${typeText}\n\n` +
+                          `⚠️ Esta funcionalidade será implementada em breve para conectar diretamente com a API da exchange.\n\n` +
+                          `✅ Recursos futuros:\n` +
+                          `• Execução automática de ordens\n` +
+                          `• Verificação de saldo\n` +
+                          `• Confirmação de transação\n` +
+                          `• Notificações em tempo real`;
+            
+            alert(message);
+        }
+
+        function handleArbitrageExecute(index) {
+            // Esta função seria implementada para executar a arbitragem
+            alert(`⚡ Executar Arbitragem #${index + 1}\n\nEsta funcionalidade será implementada em breve para executar automaticamente a estratégia de arbitragem selecionada.`);
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            fetchData();
+            if (autoUpdate) {
+                startAutoUpdate();
+            }
+        });
+    </script>
+</body>
+</html>
+
